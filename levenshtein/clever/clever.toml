@@ -1,0 +1,5 @@
+[package]
+name = "edit"
+
+[deps]
+benchmark = { path = "../../lib/clever" }

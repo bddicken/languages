@@ -1,0 +1,67 @@
+package benchmark
+
+// Parse the runner's millisecond arguments, reserving zero for no warmup.
+fun durationNs(s: &Bytes): U64 {
+  if (s.len == 0u64 || s.len > 12u64) { return 0u64 }
+  var ms = 0u64
+  for (i in 0u64 until s.len) {
+    if (s[i] < 48u8 || s[i] > 57u8) { return 0u64 }
+    ms = ms * 10u64 + (s[i] - 48u8).toU64()
+  }
+  ms * 1000000u64
+}
+
+private fun decimal(buf: &mut Buf<U8>, x: U64) {
+  var place = 10000000000000000000u64
+  for (i in 0u64 until 20u64) {
+    if (place <= x || place == 1u64) {
+      buf.push(48u8 + ((x / place) % 10u64).truncU8())
+    }
+    place = place / 10u64
+  }
+}
+
+private fun milliseconds(buf: &mut Buf<U8>, ns: U64) {
+  decimal(buf, ns / 1000000u64)
+  buf.push(46u8)
+  var place = 100000u64
+  for (i in 0u64 until 6u64) {
+    buf.push(48u8 + ((ns / place) % 10u64).truncU8())
+    place = place / 10u64
+  }
+  buf.push(44u8)
+}
+
+// Integer square root gives the population standard deviation in whole ns.
+private fun root(x: U128): U64 {
+  var r = 0u64
+  for (i in 0u64 until 64u64) {
+    val candidate = r | (1u64 << (63u64 - i))
+    if (candidate.toU128() * candidate.toU128() <= x) { r = candidate }
+  }
+  r
+}
+
+fun report(out: &mut Out, samples: &Buf<U64>, total: U64, result: U64) {
+  var low = total
+  var high = 0u64
+  var squares = 0u128
+  for (i in 0u64 until samples.len) {
+    val t = samples[i]
+    if (t < low) { low = t }
+    if (t > high) { high = t }
+    squares = squares + t.toU128() * t.toU128()
+  }
+  val n = samples.len.toU128()
+  val variance = (n * squares - total.toU128() * total.toU128()) / (n * n)
+  var line = Bytes()
+  milliseconds(line, total / samples.len)
+  milliseconds(line, root(variance))
+  milliseconds(line, low)
+  milliseconds(line, high)
+  decimal(line, samples.len)
+  line.push(44u8)
+  decimal(line, result)
+  line.push(10u8)
+  out.write(line)
+}

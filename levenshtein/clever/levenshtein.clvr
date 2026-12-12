@@ -1,0 +1,90 @@
+package edit
+
+// Store D(i,j) + (n-i) + (m-j). Both boundaries become n+m.
+// A horizontal or vertical step costs zero, a diagonal subtracts
+// one for mismatch or two for match. The final bias vanishes.
+// Four successive rows share each column load. l0..l3 still hold
+// the previous column until every diagonal has been consumed.
+fun tile(prev: &Buf<U32>, curr: &mut Slice<U32>, a: &Bytes, b0: U8, b1: U8, b2: U8, b3: U8, start: U32) {
+  val m = a.len
+  if (m >= prev.len || m >= curr.len) { return }
+  curr[0u64] = start
+  var diag = prev[0u64]
+  var l0 = start
+  var l1 = start
+  var l2 = start
+  var l3 = start
+  for (j in 0u64 until m) {
+    val up = prev[j + 1u64]
+    val c = a[j]
+    val s0 = diag -% (if (c == b0) 2u32 else 1u32)
+    val t0 = if (l0 < s0) l0 else s0
+    val v0 = if (up < t0) up else t0
+    val s1 = l0 -% (if (c == b1) 2u32 else 1u32)
+    val t1 = if (l1 < s1) l1 else s1
+    val v1 = if (v0 < t1) v0 else t1
+    val s2 = l1 -% (if (c == b2) 2u32 else 1u32)
+    val t2 = if (l2 < s2) l2 else s2
+    val v2 = if (v1 < t2) v1 else t2
+    val s3 = l2 -% (if (c == b3) 2u32 else 1u32)
+    val t3 = if (l3 < s3) l3 else s3
+    val v3 = if (v2 < t3) v2 else t3
+    l0 = v0
+    l1 = v1
+    l2 = v2
+    l3 = v3
+    curr[j + 1u64] = v3
+    diag = up
+  }
+}
+
+fun row(prev: &Buf<U32>, curr: &mut Slice<U32>, a: &Bytes, b: U8, start: U32) {
+  val m = a.len
+  if (m >= prev.len || m >= curr.len) { return }
+  var left = start
+  curr[0u64] = left
+  var diag = prev[0u64]
+  for (j in 0u64 until m) {
+    val up = prev[j + 1u64]
+    val sub = diag -% (if (a[j] == b) 2u32 else 1u32)
+    val best = if (sub < up) sub else up
+    left = if (left < best) left else best
+    curr[j + 1u64] = left
+    diag = up
+  }
+}
+
+fun shortFirst(a: &Bytes, b: &Bytes): U32 {
+  val m = a.len
+  var p = Buf<U32>.zeros(m + 1u64)
+  var q = Buf<U32>.zeros(m + 1u64)
+  for (j in 0u64 until p.len) { p[j] = (m + b.len).truncU32() }
+  val start = (m + b.len).truncU32()
+  var i = 0u64
+  while (i + 7u64 < b.len) decreases (b.len - i) {
+    tile(p, q.sub(0u64, m + 1u64), a, b[i + 0u64], b[i + 1u64], b[i + 2u64], b[i + 3u64], start)
+    tile(q, p.sub(0u64, m + 1u64), a, b[i + 4u64], b[i + 5u64], b[i + 6u64], b[i + 7u64], start)
+    i = i + 8u64
+  }
+  while (i + 1u64 < b.len) decreases (b.len - i) {
+    row(p, q.sub(0u64, m + 1u64), a, b[i + 0u64], start)
+    row(q, p.sub(0u64, m + 1u64), a, b[i + 1u64], start)
+    i = i + 2u64
+  }
+  if (i == b.len) { return p[m] }
+  row(p, q.sub(0u64, m + 1u64), a, b[i], start)
+  q[m]
+}
+
+fun distance(a: &Bytes, b: &Bytes): U32 =
+  if (a.len <= b.len) shortFirst(a,b) else shortFirst(b,a)
+
+fun distances(words: &Buf<Bytes>): Buf<U32> {
+  var results = Buf<U32>()
+  for (i in 0u64 until words.len) {
+    for (j in i + 1u64 until words.len) {
+      results.push(distance(words[i], words[j]))
+    }
+  }
+  results
+}

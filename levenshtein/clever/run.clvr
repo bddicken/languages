@@ -1,0 +1,53 @@
+package edit
+
+import benchmark.*
+
+partial fun measure(clock: &mut Clock, out: &mut Out, words: &Buf<Bytes>, limit: U64, warmup: Bool) {
+  var total = 0u64
+  var samples = Buf<U64>()
+  while (total < limit) {
+    val start = clock.now()
+    val ds = distances(words)
+    val elapsed = clock.now() - start
+    total = total + elapsed
+    samples.push(elapsed)
+    if (total >= limit && !warmup) {
+      var sum = 0u64
+      for (i in 0u64 until ds.len) { sum = sum + ds[i].toU64() }
+      report(out, samples, total, sum)
+    }
+  }
+}
+
+partial fun main(io: Io): U8 {
+  val (out, err, inp, fs, clock, rng, net, args) = io
+  if (args.len() != 3u64) { return 1u8 }
+  val run = durationNs(args.bytes(0u64))
+  val warmup = durationNs(args.bytes(1u64))
+  val path = args.bytes(2u64)
+  val size = fs.size(path)
+  if (run == 0u64 || size == 0u64 || size == 0xffffffffffffffffu64) { return 1u8 }
+  val h = fs.open(path, 0u64)
+  if (h == 0u64) { return 1u8 }
+  var fileBytes = Bytes.zeros(size)
+  val got = fs.read(h, fileBytes)
+  fs.close(h)
+  if (got != size) { return 1u8 }
+
+  var words = Buf<Bytes>()
+  var word = Bytes()
+  for (i in 0u64 until size) {
+    val c = fileBytes[i]
+    if (c == 10u8) {
+      if (word.len > 0u64) { words.push(word); word = Bytes() }
+    } else if (c != 13u8) {
+      if (c > 127u8 || word.len >= 0x7fffffffu64) { return 1u8 }
+      word.push(c)
+    }
+  }
+  if (word.len > 0u64) { words.push(word) }
+  if (words.len < 2u64) { return 1u8 }
+  measure(clock, out, words, warmup, true)
+  measure(clock, out, words, run, false)
+  0u8
+}

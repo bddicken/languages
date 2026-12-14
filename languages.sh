@@ -12,6 +12,7 @@ function compile_languages {
   compile 'C++' 'cpp' 'g++ -march=native -std=c++23 -O3 -Ofast -I../lib/cpp cpp/run.cpp -o cpp/run'
   compile 'C#' 'csharp' 'dotnet publish csharp/in-process -o csharp/in-process/code'
   compile 'C# AOT' 'csharp' 'dotnet publish csharp/in-process -o csharp/in-process/code-aot /p:PublishAot=true /p:OptimizationPreference=Speed /p:IlcInstructionSet=native'
+  compile 'C# (csharpc LLVM)' 'csharp' 'csharpc -O2 --cpu native csharp/in-process/code.csproj -o csharp/in-process/code-csharpc'
   compile 'Fortran' 'fortran' 'gfortran -O3 -J../lib/fortran ../lib/fortran/benchmark.f90 fortran/*.f90 -o fortran/run'
   compile 'Gleam' 'maelg' '(cd maelg && gleam build --target erlang)'
   compile 'Java' 'jvm' 'javac -cp ../lib/java jvm/*.java'
@@ -34,6 +35,7 @@ function run_languages {
   run 'C++' './cpp/run' './cpp/run'
   run 'C#' './csharp/in-process/code/code' './csharp/in-process/code/code'
   run 'C# AOT' './csharp/in-process/code-aot/code' './csharp/in-process/code-aot/code'
+  run 'C# (csharpc LLVM)' './csharp/in-process/code-csharpc' './csharp/in-process/code-csharpc'
   run 'Fortran' './fortran/run' './fortran/run'
   run 'Gleam' './maelg/build/dev/erlang/run/ebin/run.beam' "./maelg/run.sh"
   run 'Java' './jvm/run.class' 'java -cp .:../lib/java jvm.run'

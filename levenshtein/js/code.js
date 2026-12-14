@@ -27,8 +27,12 @@ function levenshteinDistance(str1, str2) {
   const n = str2.length;
 
   // Use TypedArrays for better performance
-  let prevRow = new Uint32Array(m + 1);
-  let currRow = new Uint32Array(m + 1);
+  const codes1 = new Uint16Array(m);
+  for (let i = 0; i < m; i++) {
+      codes1[i] = str1.charCodeAt(i);
+  }
+  let prevRow = new Int32Array(m + 1);
+  let currRow = new Int32Array(m + 1);
 
   // Initialize the first row
   for (let i = 0; i <= m; i++) {
@@ -37,15 +41,20 @@ function levenshteinDistance(str1, str2) {
 
   // Main computation loop
   for (let j = 1; j <= n; j++) {
+      const code2 = str2.charCodeAt(j - 1);
+      let diagonal = prevRow[0];
+      let left = j;
       currRow[0] = j;
 
       for (let i = 1; i <= m; i++) {
-          const cost = str1[i - 1] === str2[j - 1] ? 0 : 1;
-          currRow[i] = Math.min(
-              prevRow[i] + 1,      // deletion
-              currRow[i - 1] + 1,  // insertion
-              prevRow[i - 1] + cost // substitution
+          const up = prevRow[i];
+          const cost = -(codes1[i - 1] ^ code2) >>> 31; // 0 if equal, else 1
+          left = Math.min(
+              Math.min(up + 1, diagonal + cost), // deletion, substitution
+              left + 1                           // insertion
           );
+          currRow[i] = left;
+          diagonal = up;
       }
 
       // Swap rows

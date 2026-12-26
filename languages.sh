@@ -21,6 +21,8 @@ function compile_languages {
   compile 'Racket' 'racket' '(cd racket && raco make run.rkt && raco demod -o run.zo run.rkt && raco exe -o run run.zo)'
   compile 'Rust' 'rust' 'cargo build --manifest-path rust/Cargo.toml --release'
   compile 'Swift' 'swift' 'swiftc -O -parse-as-library -Xcc -funroll-loops -Xcc -march=native -Xcc -ftree-vectorize -Xcc -ffast-math swift/*.swift ../lib/swift/benchmark.swift -o swift/run'
+  compile 'Taut' 'taut' '(cd taut && taut build --backend kova --opt O3 run.taut -o run)'
+  compile 'Taut LLVM' 'taut' '(cd taut && taut build --backend llvm --opt O3 run.taut -o run-llvm)'
   compile 'Zig' 'zig' 'zig build --build-file zig/build.zig --prefix ${PWD}/zig/zig-out --cache-dir ${PWD}/zig/.zig-cache --release=fast'
 }
 
@@ -48,5 +50,7 @@ function run_languages {
   run 'Ruby YJIT' './ruby/code.rb' 'ruby --yjit ./ruby/run.rb'
   run 'Rust' './rust/target/release/run' './rust/target/release/run'
   run 'Swift' './swift/run' './swift/run'
+  run 'Taut' './taut/run' './taut/run'
+  run 'Taut LLVM' './taut/run-llvm' './taut/run-llvm'
   run 'Zig' './zig/zig-out/bin/run' './zig/zig-out/bin/run'
 }

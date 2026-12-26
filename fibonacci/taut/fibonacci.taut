@@ -1,0 +1,11 @@
+// fibonacci/taut/fibonacci.taut — Pure-Taut Naive Recursive Fibonacci (`0 unsafe{}`)
+//
+// Faithful naive recursive implementation per bddicken/languages specification
+// (zero memoization, zero iterative rewrite, early exit for n < 2).
+
+pub pure fn fibonacci(n Int) Int {
+    if n < 2 {
+        return n
+    }
+    wrapping { fibonacci(n - 1) + fibonacci(n - 2) }
+}

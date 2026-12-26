@@ -1,0 +1,78 @@
+// levenshtein/taut/run.taut — bddicken/languages In-Process Runner for `levenshtein`
+
+import benchmark
+import std.os.args
+import std.os.fs
+import std.os.io
+import std.time
+
+fn run_bench_levenshtein(words List[Text], run_ms Int) Text
+    requires run_ms >= 0
+{
+    if run_ms == 0 {
+        return ""
+    }
+    let run_ns = run_ms * 1000000
+    var total_elapsed = 0
+    var samples List[Int] = []
+    var last_dists List[Int] = []
+    benchmark.emit_status_dot(run_ms)
+    var last_status = time.monotonic_ns()
+    while total_elapsed < run_ns {
+        let t0 = time.monotonic_ns()
+        last_dists = pairwise_distances(words)
+        let t1 = time.monotonic_ns()
+        if run_ms > 1 && t0 - last_status > 1000000000 {
+            last_status = t1
+            benchmark.emit_status_dot(run_ms)
+        }
+        let elapsed = if t1 >= t0 { t1 - t0 } else { 0 }
+        total_elapsed = wrapping { total_elapsed + elapsed }
+        samples.push(elapsed)
+    }
+    benchmark.emit_status_done(run_ms)
+    // Sum distances outside the timed benchmark loop (matches C/Clojure reference harness)
+    var sum = 0
+    var k = 0
+    while k < last_dists.len()
+        invariant k >= 0 && k <= last_dists.len()
+    {
+        sum = wrapping { sum + last_dists[k] }
+        k += 1
+    }
+    benchmark.BenchStats.from_samples(samples, sum).format_csv()
+}
+
+pub fn main() Int {
+    let argv = args.program_args()
+    if argv.len() < 3 {
+        io.eprintln("Usage: run <run_ms> <warmup_ms> <input_file>")
+        return 1
+    }
+    let Some(run_ms) = benchmark.parse_non_neg_int(argv[0]) else {
+        io.eprintln("invalid run_ms")
+        return 1
+    }
+    let Some(warmup_ms) = benchmark.parse_non_neg_int(argv[1]) else {
+        io.eprintln("invalid warmup_ms")
+        return 1
+    }
+    if run_ms < 0 || warmup_ms < 0 || run_ms > 86400000 || warmup_ms > 86400000 {
+        io.eprintln("duration out of range")
+        return 1
+    }
+    let raw = match fs.read(argv[2]) {
+        Ok(s) => s
+        Err(e) => {
+            io.eprintln(f"failed to read {argv[2]}: {e.message()}")
+            return 1
+        }
+    }
+    let words = split_non_empty_lines(raw)
+    if warmup_ms > 0 {
+        discard run_bench_levenshtein(words, warmup_ms)
+    }
+    let csv = run_bench_levenshtein(words, run_ms)
+    io.println(csv)
+    0
+}

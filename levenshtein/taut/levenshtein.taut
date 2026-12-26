@@ -1,0 +1,120 @@
+// levenshtein/taut/levenshtein.taut — Pure-Taut Wagner-Fischer Levenshtein (`0 unsafe{}`)
+//
+// O(min(m, n)) space Wagner-Fischer edit distance matching bddicken/languages C/Rust/Zig reference.
+// Formal L0/L1 proofs eliminate inner-loop bounds checks without disabling runtime safety.
+
+import std.text
+
+pure fn min3(a Int, b Int, c Int) Int {
+    var m = a
+    if b < m {
+        m = b
+    }
+    if c < m {
+        m = c
+    }
+    m
+}
+
+pub pure fn levenshtein_distance(s1 Text, s2 Text) Int {
+    let l1 = s1.len()
+    let l2 = s2.len()
+    if l1 == 0 {
+        return l2
+    }
+    if l2 == 0 {
+        return l1
+    }
+    let str1 = if l1 <= l2 { s1 } else { s2 }
+    let str2 = if l1 <= l2 { s2 } else { s1 }
+    let m = str1.len()
+    let n = str2.len()
+    if m > 1000000 || n > 1000000 {
+        return 0
+    }
+
+    var row = List.filled(m + 1, 0)
+    var init_i = 0
+    while init_i <= m
+        invariant init_i >= 0 && init_i <= m + 1
+        invariant row.len() == m + 1
+    {
+        row[init_i] = init_i
+        init_i += 1
+    }
+
+    var i = 1
+    while i <= n
+        invariant i >= 1 && i <= n + 1
+        invariant row.len() == m + 1
+    {
+        let ch2 = str2.byte_at(i - 1)
+        var prev_diag = i - 1
+        row[0] = i
+        var left = i
+        var j = 1
+        while j <= m
+            invariant j >= 1 && j <= m + 1
+            invariant row.len() == m + 1
+        {
+            let up = row[j]
+            let cost = if str1.byte_at(j - 1) == ch2 { 0 } else { 1 }
+            let del = wrapping { up + 1 }
+            let ins = wrapping { left + 1 }
+            let sub = wrapping { prev_diag + cost }
+            let best = min3(del, ins, sub)
+            row[j] = best
+            prev_diag = up
+            left = best
+            j += 1
+        }
+        i += 1
+    }
+    row[m]
+}
+
+pub pure fn pairwise_distances(words List[Text]) List[Int] {
+    let wc = words.len()
+    var out List[Int] = []
+    var i = 0
+    while i < wc
+        invariant i >= 0 && i <= wc
+    {
+        let wi = words[i]
+        var j = i + 1
+        while j < wc
+            invariant j >= i + 1 && j <= wc
+        {
+            out.push(levenshtein_distance(wi, words[j]))
+            j += 1
+        }
+        i += 1
+    }
+    out
+}
+
+pub pure fn split_non_empty_lines(raw Text) List[Text] {
+    var out List[Text] = []
+    let n = raw.len()
+    var start = 0
+    var i = 0
+    while i <= n
+        invariant i >= 0 && i <= n + 1
+        invariant start >= 0 && start <= n
+    {
+        let at_end = i == n
+        let is_nl = if !at_end { raw.byte_at(i) == 10 } else { false }
+        if at_end || is_nl {
+            var end = i
+            if end > start && raw.byte_at(end - 1) == 13 {
+                end -= 1
+            }
+            if end > start {
+                out.push(raw.slice(start, end))
+            }
+            start = if i + 1 <= n { i + 1 } else { n }
+        }
+        i += 1
+    }
+    out
+}

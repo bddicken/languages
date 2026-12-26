@@ -1,0 +1,43 @@
+// loops/taut/loops.taut — Pure-Taut Loops Kernel (`0 unsafe{}`)
+//
+// Faithful 10,000 x 10,000 nested loop implementing bddicken/languages `loops`:
+//   - Computes `a[i] = sum_{j=0..9999} (j % u) + r` via nested loops (zero closed-form shortcuts)
+//   - Proves all array bounds & arithmetic overflow-freedom at compile time (`taut check`)
+
+import std.random
+import std.time
+
+pub const LOOPS_N Int = 10000
+
+pub pure fn loops_with_seed(u Int, r Int) Int
+    requires u > 0
+    requires r >= 0 && r < LOOPS_N
+{
+    var a = List.filled(LOOPS_N, 0)
+    var i = 0
+    while i < LOOPS_N
+        invariant i >= 0 && i <= LOOPS_N
+        invariant a.len() == LOOPS_N
+    {
+        var acc = 0
+        var j = 0
+        while j < LOOPS_N
+            invariant j >= 0 && j <= LOOPS_N
+            invariant acc >= 0 && acc <= j * LOOPS_N
+        {
+            acc += j % u
+            j += 1
+        }
+        a[i] = acc + r
+        i += 1
+    }
+    a[r]
+}
+
+pub fn loops(u Int) Int
+    requires u > 0
+{
+    var prng = random.Rng.from_seed(time.monotonic_ns())
+    let r = prng.next_bounded(LOOPS_N)
+    loops_with_seed(u, r)
+}

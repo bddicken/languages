@@ -35,6 +35,7 @@ function clean_benchmark {
   rm -rf zig/{code,code.o} zig/{.zig-cache,zig-out}
   rm lua/code
   rm -f swift/code
+  rm -f taut/run taut/run-llvm
   rm haxe/code.jar
   rm -rf csharp/legacy/bin
   rm -rf csharp/legacy/obj

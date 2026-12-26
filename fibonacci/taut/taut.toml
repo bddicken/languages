@@ -1,0 +1,7 @@
+[package]
+name = "fibonacci_taut"
+version = "0.1.0"
+edition = "2026"
+
+[dependencies]
+benchmark = { path = "../../lib/taut" }

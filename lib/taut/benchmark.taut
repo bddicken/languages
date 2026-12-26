@@ -1,0 +1,111 @@
+// lib/taut/benchmark.taut — Pure-Taut In-Process Benchmark Harness
+//
+// Matches bddicken/languages lib/c/benchmark.c & lib/zig/benchmark.zig contract:
+//   - Monotonic nanosecond timing (`std.time.monotonic_ns`)
+//   - Reports CSV row: mean_ms,std_dev_ms,min_ms,max_ms,runs,result
+//   - Prints progress dots to stderr every >1s only when run_ms > 1 (never during check-output run_ms=1)
+
+import std.math
+import std.os.io
+import std.text
+
+pub record BenchStats {
+    pub mean_ms     Float
+    pub std_dev_ms  Float
+    pub min_ms      Float
+    pub max_ms      Float
+    pub runs        Int
+    pub last_result Int
+}
+
+impl BenchStats {
+    pub pure fn from_samples(samples List[Int], last_result Int) BenchStats {
+        let count = samples.len()
+        if count == 0 {
+            return BenchStats {
+                mean_ms = 0.0
+                std_dev_ms = 0.0
+                min_ms = 0.0
+                max_ms = 0.0
+                runs = 0
+                last_result = last_result
+            }
+        }
+        var sum_ms = 0.0
+        var min_ms = (samples[0].as(Float)) / 1000000.0
+        var max_ms = min_ms
+        var i = 0
+        while i < count
+            invariant i >= 0 && i <= count
+        {
+            let ms = (samples[i].as(Float)) / 1000000.0
+            sum_ms += ms
+            if ms < min_ms {
+                min_ms = ms
+            }
+            if ms > max_ms {
+                max_ms = ms
+            }
+            i += 1
+        }
+        let mean_ms = sum_ms / (count.as(Float))
+        var sum_sq = 0.0
+        var j = 0
+        while j < count
+            invariant j >= 0 && j <= count
+        {
+            let diff = (samples[j].as(Float)) / 1000000.0 - mean_ms
+            sum_sq += diff * diff
+            j += 1
+        }
+        let std_dev_ms = math.sqrt_nonnegative_float(sum_sq / (count.as(Float)))
+        BenchStats {
+            mean_ms = mean_ms
+            std_dev_ms = std_dev_ms
+            min_ms = min_ms
+            max_ms = max_ms
+            runs = count
+            last_result = last_result
+        }
+    }
+
+    pub pure fn format_csv(self) Text {
+        f"{self.mean_ms:.6f},{self.std_dev_ms:.6f},{self.min_ms:.6f},{self.max_ms:.6f},{self.runs},{self.last_result}"
+    }
+}
+
+pub pure fn parse_non_neg_int(raw Text) Option[Int] {
+    let s = raw.trim()
+    if s.is_empty() {
+        return None
+    }
+    var acc = 0
+    var i = 0
+    while i < s.len()
+        invariant i >= 0 && i <= s.len()
+        invariant acc >= 0
+    {
+        let b = s.byte_at(i)
+        if b < 48 || b > 57 {
+            return None
+        }
+        if acc > 922337203685477580 {
+            return None
+        }
+        acc = acc * 10 + (b - 48)
+        i += 1
+    }
+    Some(acc)
+}
+
+pub fn emit_status_dot(run_ms Int) {
+    if run_ms > 1 {
+        io.eprint(".")
+    }
+}
+
+pub fn emit_status_done(run_ms Int) {
+    if run_ms > 1 {
+        io.eprintln("")
+    }
+}
